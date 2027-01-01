@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html lang="es"><head><meta content="Made with AI" name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure"/><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>ZenithX V17.52</title><meta content="#101519" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><link href="manifest.webmanifest" rel="manifest"/><link href="icons/icon-192.png" rel="apple-touch-icon"/><style>
+<html lang="es"><head><meta content="Made with AI" name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure"/><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>ZenithX V17.53</title><meta content="#101519" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><link href="manifest.webmanifest" rel="manifest"/><link href="icons/icon-192.png" rel="apple-touch-icon"/><style>
  #editToggle,
 #editPanel {
  display: none !important;
@@ -191,11 +191,20 @@ $('missingName').addEventListener('keydown',e=>{if(familyId&&user&&e.key==='Ente
   let sharedWeek=emptyWeek(),sharedItems=[],sharedExpiry=[],sharedSubscriptions=[];
   const sharedStatus=t=>$('sharedStatus').textContent=t;
   const safe=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function sharedStop(){sharedSubscriptions.forEach(f=>f());sharedSubscriptions=[];sharedWeek=emptyWeek();sharedItems=[];sharedExpiry=[];}
+  function sharedStop(){sharedSubscriptions.forEach(f=>f());sharedSubscriptions=[];sharedWeek=emptyWeek();sharedItems=[];sharedExpiry=[];sharedMeals=[];sharedDinners=[];sharedTemplates=[];librariesReady=false;}
   let sharedDay=(new Date().getDay()+6)%7;
   const sharedLibraryKey='zenithx_family_library_v1752_';let sharedMeals=[],sharedDinners=[],sharedTemplates=[];
-  function sharedLibraryLoad(){const k=sharedLibraryKey+familyId;try{const d=JSON.parse(localStorage.getItem(k)||'{}');sharedMeals=Array.isArray(d.meals)?d.meals:[];sharedDinners=Array.isArray(d.dinners)?d.dinners:[];sharedTemplates=Array.isArray(d.templates)?d.templates:[]}catch{sharedMeals=[];sharedDinners=[];sharedTemplates=[]}renderSharedLibraries()}
-  function sharedLibrarySave(){localStorage.setItem(sharedLibraryKey+familyId,JSON.stringify({meals:sharedMeals,dinners:sharedDinners,templates:sharedTemplates}));renderSharedLibraries()}
+  let librariesReady=false;
+  function sharedLibraryLoad(){sharedMeals=[];sharedDinners=[];sharedTemplates=[];librariesReady=false;renderSharedLibraries()}
+  async function sharedLibrarySave(){
+    if(!familyId||!user||!librariesReady){sharedStatus('Espera a que carguen las bibliotecas familiares.');return}
+    const id=familyId;
+    try{
+      await setDoc(doc(db,'families',id,'shared','libraries'),{meals:sharedMeals,dinners:sharedDinners,templates:sharedTemplates,updatedAt:serverTimestamp()});
+      if(familyId===id)sharedStatus('✓ Bibliotecas familiares sincronizadas');
+    }catch(e){sharedStatus('Error al guardar biblioteca: '+(e.code||e.message))}
+    renderSharedLibraries();
+  }
   function renderSharedLibraries(){for(const [id,list] of [['sharedMealList',sharedMeals],['sharedDinnerList',sharedDinners]])$(id).innerHTML=list.length?list.slice().sort((a,b)=>a.localeCompare(b,'es')).map(n=>`<div class="listItem"><span>${safe(n)}</span><button type="button" class="tiny danger" data-shared-lib="${id}" data-shared-name="${safe(n)}">Quitar</button></div>`).join(''):'<p class="muted">Biblioteca vacía.</p>';$('sharedTemplateSelect').innerHTML='<option value="">Selecciona un menú</option>'+sharedTemplates.map((x,i)=>`<option value="${i}">${safe(x.name)}</option>`).join('');$('sharedTemplateCards').innerHTML=sharedTemplates.length?sharedTemplates.map((x,i)=>`<article class="menu-library-card"><h4>${safe(x.name)}</h4>${sharedDays.map((d,k)=>`<p><b>${d}:</b> ${safe([x.week[k]?.first,x.week[k]?.second].filter(Boolean).join(' / ')||'Sin comida')} · ${safe(x.week[k]?.dinner||'Sin cena')}</p>`).join('')}<button type="button" class="secondary" data-family-use="${i}">Usar este menú</button> <button type="button" class="tiny danger" data-family-template-delete="${i}">Quitar</button></article>`).join(''):'<p class="muted">Todavía no hay menús guardados.</p>'}
   function renderSharedDay(){const m=sharedWeek[sharedDay]||{};$('sharedDayName').textContent=sharedDays[sharedDay];$('sharedFirstView').textContent=m.first||'Sin planificar';$('sharedSecondView').textContent=m.second||'Sin planificar';$('sharedDinnerView').textContent=m.dinner||'Sin planificar'}
   function renderSharedWeek(){renderSharedDay();$('sharedWeekRows').innerHTML=sharedDays.map((d,i)=>`<details open data-family-day="${i}"><summary>${d}</summary><div class="grid">${[['first','Primer plato / comida',sharedMeals],['second','Segundo plato (opcional)',sharedMeals],['dinner','Cena',sharedDinners]].map(([field,label,lib])=>`<label>${label}<select data-shared-day="${i}" data-shared-field="${field}"><option value="">Sin seleccionar</option>${[...new Set([...lib,...(sharedWeek[i]?.[field]?[sharedWeek[i][field]]:[])])].sort((a,b)=>a.localeCompare(b,'es')).map(v=>`<option value="${safe(v)}" ${v===sharedWeek[i]?.[field]?'selected':''}>${safe(v)}</option>`).join('')}</select></label>`).join('')}</div></details>`).join('')}
@@ -203,11 +212,19 @@ $('missingName').addEventListener('keydown',e=>{if(familyId&&user&&e.key==='Ente
   for(const [input,button,kind] of [['sharedMealInput','sharedMealAdd','meal'],['sharedDinnerInput','sharedDinnerAdd','dinner']]){$(button).onclick=()=>{const list=kind==='meal'?sharedMeals:sharedDinners,n=$(input).value.trim();if(!n||list.some(x=>x.toLocaleLowerCase('es')===n.toLocaleLowerCase('es')))return;list.push(n);$(input).value='';sharedLibrarySave();renderSharedWeek()}}
   $('familyProfileScreen').addEventListener('click',e=>{const b=e.target.closest('[data-shared-lib]');if(b){const list=b.dataset.sharedLib==='sharedMealList'?sharedMeals:sharedDinners;if(!confirm('¿Quitar '+b.dataset.sharedName+'?'))return;if(!confirm('¿Confirmar eliminación?'))return;const i=list.indexOf(b.dataset.sharedName);if(i>=0)list.splice(i,1);sharedLibrarySave();renderSharedWeek()}const use=e.target.closest('[data-family-use]');if(use){const t=sharedTemplates[Number(use.dataset.familyUse)];if(t&&confirm('¿Cargar este menú en el planificador?')){sharedWeek=t.week.map(x=>({...x}));renderSharedWeek()}}const del=e.target.closest('[data-family-template-delete]');if(del&&confirm('¿Eliminar este menú guardado?')&&confirm('¿Confirmar eliminación?')){sharedTemplates.splice(Number(del.dataset.familyTemplateDelete),1);sharedLibrarySave()}});
   $('sharedTemplateSelect').onchange=e=>{const t=sharedTemplates[Number(e.target.value)];if(e.target.value!==''&&t&&confirm('¿Cargar el menú seleccionado?')){sharedWeek=t.week.map(x=>({...x}));renderSharedWeek()}};
-  $('sharedSaveTemplate').onclick=()=>{const name=prompt('Nombre del menú:');if(!name?.trim())return;const n=name.trim();if(n.length>60)return sharedStatus('Nombre demasiado largo.');const i=sharedTemplates.findIndex(x=>x.name.toLowerCase()===n.toLowerCase());if(i>=0&&!confirm('¿Reemplazar el menú guardado?'))return;const item={name:n,week:sharedWeek.map(x=>({...x}))};if(i>=0)sharedTemplates[i]=item;else sharedTemplates.push(item);sharedLibrarySave();sharedStatus('✓ Menú guardado en la biblioteca local.')};
+  $('sharedSaveTemplate').onclick=()=>{const name=prompt('Nombre del menú:');if(!name?.trim())return;const n=name.trim();if(n.length>60)return sharedStatus('Nombre demasiado largo.');const i=sharedTemplates.findIndex(x=>x.name.toLowerCase()===n.toLowerCase());if(i>=0&&!confirm('¿Reemplazar el menú guardado?'))return;const item={name:n,week:sharedWeek.map(x=>({...x}))};if(i>=0)sharedTemplates[i]=item;else sharedTemplates.push(item);sharedLibrarySave();sharedStatus('✓ Menú enviado a la biblioteca familiar.')};
   $('sharedClearDinner').onclick=()=>{sharedWeek.forEach(x=>x.dinner='');renderSharedWeek()};
   function renderSharedItems(){$('sharedProducts').innerHTML=sharedItems.length?sharedItems.map(x=>`<div class="listItem"><span>${safe(x.name)}</span><button type="button" class="secondary tiny" data-shared-product-remove="${safe(x.id)}">Quitar</button></div>`).join(''):'<p class="muted">Lista vacía.</p>'}
   function renderSharedExpiry(){$('sharedExpiries').innerHTML=sharedExpiry.length?sharedExpiry.map(x=>`<div class="listItem"><span>${safe(x.name)} · ${safe(x.date)}</span><button type="button" class="secondary tiny" data-shared-expiry-remove="${safe(x.id)}">Consumido</button></div>`).join(''):'<p class="muted">Sin caducidades.</p>'}
   function sharedStart(id){sharedStop();if(!user)return;sharedLibraryLoad();renderSharedWeek();renderSharedItems();renderSharedExpiry();
+    sharedSubscriptions.push(onSnapshot(doc(db,'families',id,'shared','libraries'),snap=>{
+      if(familyId!==id)return;
+      const d=snap.data()||{};
+      sharedMeals=Array.isArray(d.meals)?d.meals.filter(x=>typeof x==='string'):[];
+      sharedDinners=Array.isArray(d.dinners)?d.dinners.filter(x=>typeof x==='string'):[];
+      sharedTemplates=Array.isArray(d.templates)?d.templates.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.week)):[];
+      librariesReady=true;renderSharedLibraries();renderSharedWeek();
+    },e=>{librariesReady=false;sharedStatus('Bibliotecas: '+(e.code||e.message))}));
     sharedSubscriptions.push(onSnapshot(doc(db,'families',id,'shared','menu'),snap=>{const w=snap.data()?.week;sharedWeek=Array.isArray(w)?sharedDays.map((_,i)=>({first:String(w[i]?.first||''),second:String(w[i]?.second||''),dinner:String(w[i]?.dinner||'')})):emptyWeek();renderSharedWeek()},e=>sharedStatus('Menú: '+(e.code||e.message))));
     sharedSubscriptions.push(onSnapshot(collection(db,'families',id,'expiry'),snap=>{sharedExpiry=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.date.localeCompare(b.date));renderSharedExpiry()},e=>sharedStatus('Caducidad: '+(e.code||e.message))));
     sharedSubscriptions.push(onSnapshot(collection(db,'families',id,'shopping'),snap=>{sharedItems=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name,'es'));renderSharedItems()},e=>sharedStatus('Compra: '+(e.code||e.message))));
